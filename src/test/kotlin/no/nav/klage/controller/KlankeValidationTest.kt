@@ -1,5 +1,9 @@
 package no.nav.klage.controller
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import io.mockk.Called
 import io.mockk.every
 import io.mockk.mockk
@@ -24,6 +28,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -235,15 +240,25 @@ class KlankeValidationTest {
     @Test
     fun `draft with missing file returns validation error per missing vedlegg`() {
         addVedlegg(ref = "ref-ok", exists = true)
-        val missing = addVedlegg(ref = "ref-missing", exists = false)
+        addVedlegg(ref = "ref-missing", exists = false, tittel = "mangler.pdf")
+        val logger = LoggerFactory.getLogger(ValidationService::class.java) as Logger
+        val appender = ListAppender<ILoggingEvent>().apply { start() }
+        logger.addAppender(appender)
 
-        mockMvc
-            .perform(post(validationPath))
-            .andExpect(status().isBadRequest)
-            .andExpect(jsonPath("$.sections[0].section").value("klankedata"))
-            .andExpect(jsonPath("$.sections[0].properties.length()").value(1))
-            .andExpect(jsonPath("$.sections[0].properties[0].field").value("vedlegg"))
-            .andExpect(jsonPath("$.sections[0].properties[0].reason").value("Vedlegg ${missing.id} mangler. Last det opp på nytt."))
+        try {
+            mockMvc
+                .perform(post(validationPath))
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.sections[0].section").value("klankedata"))
+                .andExpect(jsonPath("$.sections[0].properties.length()").value(1))
+                .andExpect(jsonPath("$.sections[0].properties[0].field").value("vedlegg"))
+                .andExpect(jsonPath("$.sections[0].properties[0].reason").value("Vedlegget «mangler.pdf» mangler. Last det opp på nytt."))
+        } finally {
+            logger.detachAppender(appender)
+        }
+
+        assertThat(appender.list.filter { it.level == Level.ERROR }).hasSize(1)
+        assertThat(appender.list.map { it.formattedMessage }).noneMatch { it.contains("mangler.pdf") }
     }
 
     @Test
@@ -283,8 +298,9 @@ class KlankeValidationTest {
     private fun addVedlegg(
         ref: String,
         exists: Boolean,
+        tittel: String = "vedlegg.pdf",
     ): Vedlegg {
-        val vedlegg = Vedlegg(tittel = "vedlegg.pdf", ref = ref, contentType = "application/pdf", sizeInBytes = 1)
+        val vedlegg = Vedlegg(tittel = tittel, ref = ref, contentType = "application/pdf", sizeInBytes = 1)
         klanke.vedlegg.add(vedlegg)
         expectedVedlegg.add(vedlegg)
         every { fileClient.attachmentExists(ref) } returns exists

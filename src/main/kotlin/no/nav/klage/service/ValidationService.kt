@@ -117,7 +117,7 @@ class ValidationService(
                 validationErrors +=
                     InvalidProperty(
                         field = "vedlegg",
-                        reason = "Vedlegg ${vedlegg.id} mangler. Last det opp på nytt.",
+                        reason = "Vedlegget «${vedlegg.tittel}» mangler. Last det opp på nytt.",
                     )
             }
 
@@ -133,7 +133,11 @@ class ValidationService(
         }
 
         if (sectionList.isNotEmpty()) {
-            logger.warn("Validation error: {}", sectionList)
+            // Reasons can contain user input such as filenames, so only section and field names are logged.
+            logger.warn(
+                "Validation error: {}",
+                sectionList.map { section -> "${section.section}: ${section.properties.map { it.field }}" },
+            )
             throw SectionedValidationErrorWithDetailsException(
                 title = "Validation error",
                 sections = sectionList,
