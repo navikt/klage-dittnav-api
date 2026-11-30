@@ -4,31 +4,36 @@ import io.mockk.Called
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import jakarta.servlet.ServletException
+import no.nav.klage.clients.FileClient
 import no.nav.klage.config.SseShutdownSignal
 import no.nav.klage.config.problem.GlobalExceptionHandler
 import no.nav.klage.createTestKlanke
 import no.nav.klage.domain.KlageAnkeStatus
 import no.nav.klage.domain.Type
+import no.nav.klage.domain.jpa.Vedlegg
 import no.nav.klage.repository.KlankeRepository
 import no.nav.klage.service.CommonService
 import no.nav.klage.service.RepresentasjonService
 import no.nav.klage.service.ValidationService
 import no.nav.klage.util.TokenUtil
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import org.springframework.web.reactive.function.client.WebClientResponseException
 import java.util.Optional
 
 class KlankeValidationTest {
@@ -39,7 +44,10 @@ class KlankeValidationTest {
     private val tokenUtil = mockk<TokenUtil>()
     private val representasjonService = mockk<RepresentasjonService>()
     private val applicationEventPublisher = mockk<ApplicationEventPublisher>()
-    private val validationService = ValidationService(representasjonService = representasjonService, tokenUtil = tokenUtil)
+    private val fileClient = mockk<FileClient>()
+    private val expectedVedlegg = mutableSetOf<Vedlegg>()
+    private val validationService =
+        ValidationService(representasjonService = representasjonService, tokenUtil = tokenUtil, fileClient = fileClient)
     private val commonService =
         CommonService(
             klankeRepository = klankeRepository,
@@ -79,12 +87,12 @@ class KlankeValidationTest {
         verify(exactly = 1) { klankeRepository.findById(klanke.id) }
         verify(exactly = 0) { klankeRepository.save(any()) }
         verify { applicationEventPublisher wasNot Called }
-        assertEquals(originalModifiedByUser, klanke.modifiedByUser)
-        assertEquals(originalCreated, klanke.created)
-        assertNull(klanke.markedCompleted)
-        assertNull(klanke.journalpostId)
-        assertNull(klanke.pdfDownloaded)
-        assertTrue(klanke.vedlegg.isEmpty())
+        assertThat(klanke.modifiedByUser).isEqualTo(originalModifiedByUser)
+        assertThat(klanke.created).isEqualTo(originalCreated)
+        assertThat(klanke.markedCompleted).isNull()
+        assertThat(klanke.journalpostId).isNull()
+        assertThat(klanke.pdfDownloaded).isNull()
+        assertThat(klanke.vedlegg).isEqualTo(expectedVedlegg)
     }
 
     @Test
@@ -94,8 +102,8 @@ class KlankeValidationTest {
             .andExpect(status().isNoContent)
             .andExpect(content().string(""))
 
-        assertEquals(KlageAnkeStatus.DRAFT, klanke.status)
-        assertEquals("fritekst", klanke.fritekst)
+        assertThat(klanke.status).isEqualTo(KlageAnkeStatus.DRAFT)
+        assertThat(klanke.fritekst).isEqualTo("fritekst")
     }
 
     @Test
@@ -111,8 +119,8 @@ class KlankeValidationTest {
             .andExpect(jsonPath("$.sections[0].properties[0].field").value("fritekst,vedlegg"))
             .andExpect(jsonPath("$.sections[0].properties[0].reason").isNotEmpty)
 
-        assertEquals(KlageAnkeStatus.DRAFT, klanke.status)
-        assertNull(klanke.fritekst)
+        assertThat(klanke.status).isEqualTo(KlageAnkeStatus.DRAFT)
+        assertThat(klanke.fritekst).isNull()
     }
 
     @Test
@@ -148,7 +156,7 @@ class KlankeValidationTest {
             .andExpect(status().isNotFound)
             .andExpect(jsonPath("$.sections").doesNotExist())
 
-        assertEquals(klankeStatus, klanke.status)
+        assertThat(klanke.status).isEqualTo(klankeStatus)
     }
 
     @ParameterizedTest
@@ -162,7 +170,7 @@ class KlankeValidationTest {
             .andExpect(status().isConflict)
             .andExpect(jsonPath("$.sections").doesNotExist())
 
-        assertEquals(klankeStatus, klanke.status)
+        assertThat(klanke.status).isEqualTo(klankeStatus)
     }
 
     @Test
@@ -175,7 +183,7 @@ class KlankeValidationTest {
             .andExpect(status().isNotFound)
             .andExpect(jsonPath("$.sections").doesNotExist())
 
-        assertEquals(KlageAnkeStatus.DELETED, klanke.status)
+        assertThat(klanke.status).isEqualTo(KlageAnkeStatus.DELETED)
     }
 
     @Test
@@ -186,7 +194,7 @@ class KlankeValidationTest {
 
         mockMvc.perform(post(validationPath)).andExpect(status().isNoContent)
 
-        assertEquals(KlageAnkeStatus.DRAFT, klanke.status)
+        assertThat(klanke.status).isEqualTo(KlageAnkeStatus.DRAFT)
     }
 
     @Test
@@ -211,5 +219,75 @@ class KlankeValidationTest {
         mockMvc.perform(post(validationPath)).andExpect(status().isNotFound)
 
         verify { representasjonService wasNot Called }
+    }
+
+    @Test
+    fun `draft whose files all exist returns no content`() {
+        addVedlegg(ref = "ref-1", exists = true)
+        addVedlegg(ref = "ref-2", exists = true)
+
+        mockMvc.perform(post(validationPath)).andExpect(status().isNoContent)
+
+        verify(exactly = 1) { fileClient.attachmentExists("ref-1") }
+        verify(exactly = 1) { fileClient.attachmentExists("ref-2") }
+    }
+
+    @Test
+    fun `draft with missing file returns validation error per missing vedlegg`() {
+        addVedlegg(ref = "ref-ok", exists = true)
+        val missing = addVedlegg(ref = "ref-missing", exists = false)
+
+        mockMvc
+            .perform(post(validationPath))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.sections[0].section").value("klankedata"))
+            .andExpect(jsonPath("$.sections[0].properties.length()").value(1))
+            .andExpect(jsonPath("$.sections[0].properties[0].field").value("vedlegg"))
+            .andExpect(jsonPath("$.sections[0].properties[0].reason").value("Vedlegg ${missing.id} mangler. Last det opp på nytt."))
+    }
+
+    @Test
+    fun `file store error fails validation instead of accepting the klanke`() {
+        val vedlegg = Vedlegg(tittel = "vedlegg.pdf", ref = "ref", contentType = "application/pdf", sizeInBytes = 1)
+        klanke.vedlegg.add(vedlegg)
+        expectedVedlegg.add(vedlegg)
+        every { fileClient.attachmentExists("ref") } throws
+            WebClientResponseException.create(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "Service Unavailable",
+                HttpHeaders.EMPTY,
+                ByteArray(0),
+                null,
+                null,
+            )
+
+        // Standalone MockMvc rethrows unhandled exceptions. In the app they become 500.
+        assertThatThrownBy { mockMvc.perform(post(validationPath)) }
+            .isInstanceOf(ServletException::class.java)
+            .hasCauseInstanceOf(WebClientResponseException::class.java)
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = KlageAnkeStatus::class, names = ["SENDING", "DONE"])
+    fun `finalized klanker do not check the file store`(klankeStatus: KlageAnkeStatus) {
+        klanke.status = klankeStatus
+        val vedlegg = Vedlegg(tittel = "vedlegg.pdf", ref = "ref", contentType = "application/pdf", sizeInBytes = 1)
+        klanke.vedlegg.add(vedlegg)
+        expectedVedlegg.add(vedlegg)
+
+        mockMvc.perform(post(validationPath)).andExpect(status().isConflict)
+
+        verify { fileClient wasNot Called }
+    }
+
+    private fun addVedlegg(
+        ref: String,
+        exists: Boolean,
+    ): Vedlegg {
+        val vedlegg = Vedlegg(tittel = "vedlegg.pdf", ref = ref, contentType = "application/pdf", sizeInBytes = 1)
+        klanke.vedlegg.add(vedlegg)
+        expectedVedlegg.add(vedlegg)
+        every { fileClient.attachmentExists(ref) } returns exists
+        return vedlegg
     }
 }

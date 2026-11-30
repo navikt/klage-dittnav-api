@@ -20,8 +20,8 @@ import no.nav.klage.repository.KlankeRepository
 import no.nav.klage.vedlegg.AttachmentValidator
 import no.nav.klage.vedlegg.Image2PDF
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
@@ -54,12 +54,9 @@ class VedleggServiceTest {
         every { klankeRepository.findById(klanke.id) } returns Optional.of(klanke)
         every { multipart.originalFilename } returns null
 
-        val exception =
-            assertThrows<AttachmentMissingFilenameException> {
-                vedleggService.addKlankevedlegg(klankeId = klanke.id, multipart = multipart)
-            }
-
-        assertThat(exception.message).isEqualTo("MISSING_FILENAME")
+        assertThatThrownBy { vedleggService.addKlankevedlegg(klankeId = klanke.id, multipart = multipart) }
+            .isInstanceOf(AttachmentMissingFilenameException::class.java)
+            .hasMessage("MISSING_FILENAME")
         verify(exactly = 1) { validationService.checkKlankeStatus(klanke) }
         verify(exactly = 1) { validationService.validateKlankeAccess(klanke) }
         verify(exactly = 0) { multipart.bytes }
@@ -80,9 +77,8 @@ class VedleggServiceTest {
         klanke.vedlegg.add(vedlegg)
         every { klankeRepository.findById(klanke.id) } returns Optional.of(klanke)
 
-        assertThrows<AttachmentGoneException> {
-            vedleggService.getVedleggFromKlanke(klankeId = klanke.id, vedleggId = vedlegg.id)
-        }
+        assertThatThrownBy { vedleggService.getVedleggFromKlanke(klankeId = klanke.id, vedleggId = vedlegg.id) }
+            .isInstanceOf(AttachmentGoneException::class.java)
 
         verify(exactly = 1) { validationService.validateKlankeAccess(klanke) }
         verify { fileClient wasNot Called }
@@ -137,9 +133,8 @@ class VedleggServiceTest {
         val appender = ListAppender<ILoggingEvent>().apply { start() }
         logger.addAppender(appender)
         try {
-            assertThrows<AttachmentNotFoundException> {
-                vedleggService.getVedleggFromKlanke(klankeId = klanke.id, vedleggId = vedlegg.id)
-            }
+            assertThatThrownBy { vedleggService.getVedleggFromKlanke(klankeId = klanke.id, vedleggId = vedlegg.id) }
+                .isInstanceOf(AttachmentNotFoundException::class.java)
         } finally {
             logger.detachAppender(appender)
         }
