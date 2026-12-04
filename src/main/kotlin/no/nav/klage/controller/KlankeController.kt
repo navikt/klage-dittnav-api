@@ -342,9 +342,8 @@ class KlankeController(
         @PathVariable klankeId: UUID,
     ): ResponseEntity<ByteArray> {
         logger.debug("Get klanke pdf for print is requested. KlankeId: {}", klankeId)
-        val klanke = commonService.getKlanke(klankeId = klankeId)
-
         val content = commonService.createKlankePdfWithFoersteside(klankeId)
+        val klanke = commonService.getKlanke(klankeId = klankeId)
 
         val responseHeaders = HttpHeaders()
         responseHeaders.contentType = MediaType.valueOf("application/pdf")

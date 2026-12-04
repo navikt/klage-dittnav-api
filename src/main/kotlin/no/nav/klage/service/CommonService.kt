@@ -16,6 +16,7 @@ import no.nav.klage.domain.LanguageEnum
 import no.nav.klage.domain.Navn
 import no.nav.klage.domain.Type
 import no.nav.klage.domain.exception.KlankeNotFoundException
+import no.nav.klage.domain.exception.KlankePdfNotFoundException
 import no.nav.klage.domain.journalpostIdEvent
 import no.nav.klage.domain.jpa.Klanke
 import no.nav.klage.domain.jpa.Sak
@@ -280,24 +281,24 @@ class CommonService(
     }
 
     fun getKlankePdf(klankeId: UUID): Pair<Path, String> {
-        val existingKlanke = klankeRepository.findById(klankeId).get()
+        val existingKlanke = klankeRepository.findById(klankeId).orElseThrow { KlankeNotFoundException() }
         val loggedInUser = tokenUtil.getSubject()
         if (loggedInUser != existingKlanke.foedselsnummer) {
             throw KlankeNotFoundException()
         }
         validationService.checkKlankeStatus(klanke = existingKlanke, includeFinalized = false)
         validationService.validateKlankeAccess(klanke = existingKlanke)
-        requireNotNull(existingKlanke.journalpostId)
+        // Drafts and klanker not yet journalført have no PDF.
+        val journalpostId = existingKlanke.journalpostId ?: throw KlankePdfNotFoundException()
 
-        return documentService.getPathToDocumentPdfAndTitle(existingKlanke.journalpostId!!)
+        return documentService.getPathToDocumentPdfAndTitle(journalpostId)
     }
 
     fun createKlankePdfWithFoersteside(klankeId: UUID): ByteArray? {
-        val existingKlanke = klankeRepository.findById(klankeId).get()
-        validationService.checkKlankeStatus(klanke = existingKlanke, includeFinalized = false)
-        validationService.validateKlankeAccess(
-            klanke = existingKlanke,
-        )
+        val existingKlanke = klankeRepository.findById(klankeId).orElseThrow { KlankeNotFoundException() }
+        validationService.validateKlankeAccess(klanke = existingKlanke)
+        // Must run before validateKlanke, which would fail with 400 on attachments already removed after sending.
+        validationService.checkKlankeStatus(klanke = existingKlanke)
 
         validationService.validateKlanke(klanke = existingKlanke)
 
@@ -375,7 +376,7 @@ class CommonService(
     }
 
     fun getKlanke(klankeId: UUID): KlankeView {
-        val klanke = klankeRepository.findById(klankeId).get()
+        val klanke = klankeRepository.findById(klankeId).orElseThrow { KlankeNotFoundException() }
         validationService.checkKlankeStatus(klanke = klanke, includeFinalized = false)
         validationService.validateKlankeAccess(klanke = klanke)
         return klanke.toKlankeView(
