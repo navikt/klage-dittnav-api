@@ -17,6 +17,7 @@ import no.nav.klage.domain.exception.InvalidIdentException
 import no.nav.klage.domain.exception.KlankeIsDeletedException
 import no.nav.klage.domain.exception.KlankeIsFinalizedException
 import no.nav.klage.domain.exception.KlankeNotFoundException
+import no.nav.klage.domain.exception.KlankePdfNotFoundException
 import no.nav.klage.domain.exception.SectionedValidationErrorWithDetailsException
 import no.nav.klage.util.getLogger
 import org.springframework.http.HttpHeaders
@@ -54,7 +55,10 @@ class GlobalExceptionHandler : ResponseEntityExceptionHandler() {
     fun handleKlankeNotFound(ex: KlankeNotFoundException): ProblemDetail = create(httpStatus = HttpStatus.NOT_FOUND, ex = ex)
 
     @ExceptionHandler
-    fun handleKlankeIsDeleted(ex: KlankeIsDeletedException): ProblemDetail = create(httpStatus = HttpStatus.CONFLICT, ex = ex)
+    fun handleKlankePdfNotFound(ex: KlankePdfNotFoundException): ProblemDetail = create(httpStatus = HttpStatus.NOT_FOUND, ex = ex)
+
+    @ExceptionHandler
+    fun handleKlankeIsDeleted(ex: KlankeIsDeletedException): ProblemDetail = create(httpStatus = HttpStatus.NOT_FOUND, ex = ex)
 
     @ExceptionHandler
     fun handleKlankeIsFinalized(ex: KlankeIsFinalizedException): ProblemDetail = create(httpStatus = HttpStatus.CONFLICT, ex = ex)

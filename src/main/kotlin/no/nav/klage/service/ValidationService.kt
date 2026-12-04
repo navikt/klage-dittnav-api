@@ -1,5 +1,6 @@
 package no.nav.klage.service
 
+import no.nav.klage.clients.FileClient
 import no.nav.klage.domain.Type
 import no.nav.klage.domain.exception.InvalidFullmaktException
 import no.nav.klage.domain.exception.InvalidProperty
@@ -22,6 +23,7 @@ import org.springframework.stereotype.Service
 class ValidationService(
     private val representasjonService: RepresentasjonService,
     private val tokenUtil: TokenUtil,
+    private val fileClient: FileClient,
 ) {
     companion object {
         @Suppress("JAVA_CLASS_ON_COMPANION")
@@ -102,6 +104,23 @@ class ValidationService(
             validationErrors += createMustBeFilledValidationError("caseIsAtKa")
         }
 
+        // klage-file-api errors propagate as 500, so a klanke is never accepted without a confirmed file.
+        klanke.vedlegg
+            .filterNot { fileClient.attachmentExists(it.ref) }
+            .forEach { vedlegg ->
+                logger.error(
+                    "File missing in file store for vedlegg {} in klanke {} (ref {}).",
+                    vedlegg.id,
+                    klanke.id,
+                    vedlegg.ref,
+                )
+                validationErrors +=
+                    InvalidProperty(
+                        field = "vedlegg",
+                        reason = "Vedlegget «${vedlegg.tittel}» mangler. Last det opp på nytt.",
+                    )
+            }
+
         val sectionList = mutableListOf<ValidationSection>()
 
         if (validationErrors.isNotEmpty()) {
@@ -114,7 +133,11 @@ class ValidationService(
         }
 
         if (sectionList.isNotEmpty()) {
-            logger.warn("Validation error: {}", sectionList)
+            // Reasons can contain user input such as filenames, so only section and field names are logged.
+            logger.warn(
+                "Validation error: {}",
+                sectionList.map { section -> "${section.section}: ${section.properties.map { it.field }}" },
+            )
             throw SectionedValidationErrorWithDetailsException(
                 title = "Validation error",
                 sections = sectionList,

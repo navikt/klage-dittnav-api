@@ -60,6 +60,17 @@ class FileClient(
             .block() ?: throw RuntimeException("Attachment could not be fetched")
     }
 
+    fun attachmentExists(vedleggRef: String): Boolean {
+        logger.debug("Checking if vedlegg file exists with vedlegg ref {}", vedleggRef)
+        return fileWebClient
+            .get()
+            .uri { it.path("/attachment/{id}/exists").build(vedleggRef) }
+            .header(HttpHeaders.AUTHORIZATION, "Bearer ${tokenUtil.getAppAccessTokenWithKlageFileApiScope()}")
+            .retrieve()
+            .bodyToMono<Boolean>()
+            .block() ?: throw RuntimeException("Could not check if attachment exists")
+    }
+
     fun deleteVedleggFile(vedleggRef: String): Boolean {
         logger.debug("Deleting vedlegg file with vedlegg ref {}", vedleggRef)
         val deletedInFileStore =

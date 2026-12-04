@@ -4,6 +4,10 @@ class KlankeNotFoundException(
     override val message: String = "Klage/anke not found",
 ) : RuntimeException()
 
+class KlankePdfNotFoundException(
+    override val message: String = "PDF for klage/anke is not available yet",
+) : RuntimeException()
+
 class FileNotFoundInSafException(
     override val message: String = "Could not find document info in SAF",
 ) : RuntimeException()

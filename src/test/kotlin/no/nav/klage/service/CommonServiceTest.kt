@@ -12,7 +12,9 @@ import no.nav.klage.domain.KlankeMarkedCompletedEvent
 import no.nav.klage.domain.LanguageEnum
 import no.nav.klage.domain.Type
 import no.nav.klage.domain.exception.InvalidFullmaktException
+import no.nav.klage.domain.exception.KlankeIsFinalizedException
 import no.nav.klage.domain.exception.KlankeNotFoundException
+import no.nav.klage.domain.exception.KlankePdfNotFoundException
 import no.nav.klage.domain.exception.SectionedValidationErrorWithDetailsException
 import no.nav.klage.domain.journalpostIdEvent
 import no.nav.klage.domain.jpa.Klanke
@@ -177,6 +179,45 @@ class CommonServiceTest : PostgresIntegrationTestBase() {
     fun `getJournalpostIdWithoutValidation throws when klanke does not exist`() {
         assertThrows<KlankeNotFoundException> {
             commonService.getJournalpostIdWithoutValidation(klankeId = UUID.fromString("ffffffff-ffff-ffff-ffff-ffffffffffff"))
+        }
+    }
+
+    @Test
+    fun `getKlankePdf throws not found when klanke does not exist`() {
+        every { tokenUtil.getSubject() } returns "12345678910"
+
+        assertThrows<KlankeNotFoundException> {
+            commonService.getKlankePdf(klankeId = UUID.fromString("ffffffff-ffff-ffff-ffff-ffffffffffff"))
+        }
+    }
+
+    @Test
+    fun `getKlankePdf throws pdf not found for draft without journalpost`() {
+        val draft = klankeRepository.save(createTestKlanke(status = KlageAnkeStatus.DRAFT))
+        every { tokenUtil.getSubject() } returns draft.foedselsnummer
+
+        assertThrows<KlankePdfNotFoundException> {
+            commonService.getKlankePdf(klankeId = draft.id)
+        }
+    }
+
+    @Test
+    fun `createKlankePdfWithFoersteside rejects finalized klanke before validating content`() {
+        val klanke = klankeRepository.save(createTestKlanke(status = KlageAnkeStatus.DONE))
+        every { validationService.checkKlankeStatus(klanke = any(), includeFinalized = true) } throws KlankeIsFinalizedException()
+
+        assertThrows<KlankeIsFinalizedException> {
+            commonService.createKlankePdfWithFoersteside(klankeId = klanke.id)
+        }
+
+        verify(exactly = 0) { validationService.validateKlanke(klanke = any()) }
+        assertNull(klankeRepository.findById(klanke.id).get().pdfDownloaded)
+    }
+
+    @Test
+    fun `createKlankePdfWithFoersteside throws not found when klanke does not exist`() {
+        assertThrows<KlankeNotFoundException> {
+            commonService.createKlankePdfWithFoersteside(klankeId = UUID.fromString("ffffffff-ffff-ffff-ffff-ffffffffffff"))
         }
     }
 
