@@ -23,6 +23,11 @@ import no.nav.klage.service.ValidationService
 import no.nav.klage.util.TokenUtil
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.hamcrest.Matchers.containsInAnyOrder
+import org.hamcrest.Matchers.containsString
+import org.hamcrest.Matchers.equalTo
+import org.hamcrest.Matchers.everyItem
+import org.hamcrest.Matchers.not
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -120,9 +125,13 @@ class KlankeValidationTest {
             .andExpect(status().isBadRequest)
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
             .andExpect(jsonPath("$.title").value("Validation error"))
-            .andExpect(jsonPath("$.sections[0].section").value("klankedata"))
-            .andExpect(jsonPath("$.sections[0].properties[0].field").value("fritekst,vedlegg"))
-            .andExpect(jsonPath("$.sections[0].properties[0].reason").isNotEmpty)
+            .andExpect(jsonPath("$.sections.length()").value(1))
+            .andExpect(jsonPath("$.sections[0].section").value("form"))
+            .andExpect(jsonPath("$.sections[0].properties.length()").value(2))
+            .andExpect(jsonPath("$.sections[0].properties[0].field").value("fritekst"))
+            .andExpect(jsonPath("$.sections[0].properties[0].reason").value("REASON_OR_ATTACHMENT_MUST_BE_FILLED_OUT"))
+            .andExpect(jsonPath("$.sections[0].properties[1].field").value("vedlegg"))
+            .andExpect(jsonPath("$.sections[0].properties[1].reason").value("REASON_OR_ATTACHMENT_MUST_BE_FILLED_OUT"))
 
         assertThat(klanke.status).isEqualTo(KlageAnkeStatus.DRAFT)
         assertThat(klanke.fritekst).isNull()
@@ -136,8 +145,30 @@ class KlankeValidationTest {
         mockMvc
             .perform(post(validationPath))
             .andExpect(status().isBadRequest)
-            .andExpect(jsonPath("$.sections[0].properties.length()").value(2))
-            .andExpect(jsonPath("$.sections[0].properties[1].field").value("caseIsAtKa"))
+            .andExpect(jsonPath("$.sections[0].section").value("form"))
+            .andExpect(jsonPath("$.sections[0].properties.length()").value(3))
+            .andExpect(jsonPath("$.sections[0].properties[0].field").value("caseIsAtKa"))
+            .andExpect(jsonPath("$.sections[0].properties[0].reason").value("MUST_BE_FILLED_OUT"))
+            .andExpect(jsonPath("$.sections[0].properties[1].field").value("fritekst"))
+            .andExpect(jsonPath("$.sections[0].properties[2].field").value("vedlegg"))
+    }
+
+    @Test
+    fun `form and attachment errors are returned in separate sections`() {
+        klanke.fritekst = null
+        klanke.type = Type.KLAGE_ETTERSENDELSE
+        val missing = addVedlegg(ref = "ref-missing", exists = false)
+
+        mockMvc
+            .perform(post(validationPath))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.sections.length()").value(2))
+            .andExpect(jsonPath("$.sections[0].section").value("form"))
+            .andExpect(jsonPath("$.sections[0].properties.length()").value(1))
+            .andExpect(jsonPath("$.sections[0].properties[0].field").value("caseIsAtKa"))
+            .andExpect(jsonPath("$.sections[1].section").value("attachments"))
+            .andExpect(jsonPath("$.sections[1].properties[0].field").value(missing.id.toString()))
+            .andExpect(jsonPath("$.sections[1].properties[0].reason").value("MISSING"))
     }
 
     @Test
@@ -238,9 +269,10 @@ class KlankeValidationTest {
     }
 
     @Test
-    fun `draft with missing file returns validation error per missing vedlegg`() {
+    fun `draft with missing files returns attachment error per missing vedlegg id`() {
         addVedlegg(ref = "ref-ok", exists = true)
-        addVedlegg(ref = "ref-missing", exists = false, tittel = "mangler.pdf")
+        val missing1 = addVedlegg(ref = "ref-missing-1", exists = false, tittel = "mangler.pdf")
+        val missing2 = addVedlegg(ref = "ref-missing-2", exists = false)
         val logger = LoggerFactory.getLogger(ValidationService::class.java) as Logger
         val appender = ListAppender<ILoggingEvent>().apply { start() }
         logger.addAppender(appender)
@@ -249,15 +281,19 @@ class KlankeValidationTest {
             mockMvc
                 .perform(post(validationPath))
                 .andExpect(status().isBadRequest)
-                .andExpect(jsonPath("$.sections[0].section").value("klankedata"))
-                .andExpect(jsonPath("$.sections[0].properties.length()").value(1))
-                .andExpect(jsonPath("$.sections[0].properties[0].field").value("vedlegg"))
-                .andExpect(jsonPath("$.sections[0].properties[0].reason").value("Vedlegget «mangler.pdf» mangler. Last det opp på nytt."))
+                .andExpect(jsonPath("$.sections.length()").value(1))
+                .andExpect(jsonPath("$.sections[0].section").value("attachments"))
+                .andExpect(jsonPath("$.sections[0].properties.length()").value(2))
+                .andExpect(
+                    jsonPath("$.sections[0].properties[*].field")
+                        .value(containsInAnyOrder(missing1.id.toString(), missing2.id.toString())),
+                ).andExpect(jsonPath("$.sections[0].properties[*].reason").value(everyItem(equalTo("MISSING"))))
+                .andExpect(content().string(not(containsString("mangler.pdf"))))
         } finally {
             logger.detachAppender(appender)
         }
 
-        assertThat(appender.list.filter { it.level == Level.ERROR }).hasSize(1)
+        assertThat(appender.list.filter { it.level == Level.ERROR }).hasSize(2)
         assertThat(appender.list.map { it.formattedMessage }).noneMatch { it.contains("mangler.pdf") }
     }
 

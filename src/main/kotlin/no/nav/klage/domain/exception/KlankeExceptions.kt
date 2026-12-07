@@ -40,5 +40,12 @@ data class ValidationSection(
 
 data class InvalidProperty(
     val field: String,
-    val reason: String,
+    val reason: ValidationReason,
 )
+
+/** Serialized by name. Frontend uses the name as translation key. */
+enum class ValidationReason {
+    MUST_BE_FILLED_OUT,
+    REASON_OR_ATTACHMENT_MUST_BE_FILLED_OUT,
+    ATTACHMENT_MISSING,
+}
