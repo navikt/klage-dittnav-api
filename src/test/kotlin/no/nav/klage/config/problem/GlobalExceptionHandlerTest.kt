@@ -73,7 +73,7 @@ class GlobalExceptionHandlerTest {
             .andExpect(jsonPath("$.sections[0].properties[1].reason").value("MUST_BE_FILLED_OUT"))
             .andExpect(jsonPath("$.sections[1].section").value("attachments"))
             .andExpect(jsonPath("$.sections[1].properties[0].field").value("vedlegg-id"))
-            .andExpect(jsonPath("$.sections[1].properties[0].reason").value("MISSING"))
+            .andExpect(jsonPath("$.sections[1].properties[0].reason").value("ATTACHMENT_MISSING"))
     }
 
     @Test

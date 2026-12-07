@@ -168,7 +168,7 @@ class KlankeValidationTest {
             .andExpect(jsonPath("$.sections[0].properties[0].field").value("caseIsAtKa"))
             .andExpect(jsonPath("$.sections[1].section").value("attachments"))
             .andExpect(jsonPath("$.sections[1].properties[0].field").value(missing.id.toString()))
-            .andExpect(jsonPath("$.sections[1].properties[0].reason").value("MISSING"))
+            .andExpect(jsonPath("$.sections[1].properties[0].reason").value("ATTACHMENT_MISSING"))
     }
 
     @Test
@@ -287,7 +287,7 @@ class KlankeValidationTest {
                 .andExpect(
                     jsonPath("$.sections[0].properties[*].field")
                         .value(containsInAnyOrder(missing1.id.toString(), missing2.id.toString())),
-                ).andExpect(jsonPath("$.sections[0].properties[*].reason").value(everyItem(equalTo("MISSING"))))
+                ).andExpect(jsonPath("$.sections[0].properties[*].reason").value(everyItem(equalTo("ATTACHMENT_MISSING"))))
                 .andExpect(content().string(not(containsString("mangler.pdf"))))
         } finally {
             logger.detachAppender(appender)
