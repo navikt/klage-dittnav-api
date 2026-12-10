@@ -100,7 +100,7 @@ class ValidationService(
             formErrors += InvalidProperty(field = "caseIsAtKa", reason = ValidationReason.MUST_BE_FILLED_OUT)
         }
 
-        if (klanke.fritekst == null && klanke.vedlegg.isEmpty()) {
+        if (klanke.fritekst.isNullOrBlank() && klanke.vedlegg.isEmpty()) {
             formErrors += InvalidProperty(field = "fritekst", reason = ValidationReason.REASON_OR_ATTACHMENT_MUST_BE_FILLED_OUT)
             formErrors += InvalidProperty(field = "vedlegg", reason = ValidationReason.REASON_OR_ATTACHMENT_MUST_BE_FILLED_OUT)
         }
