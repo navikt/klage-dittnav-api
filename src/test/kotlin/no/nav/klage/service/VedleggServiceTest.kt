@@ -145,4 +145,30 @@ class VedleggServiceTest {
             .contains(vedlegg.id.toString())
             .contains(klanke.id.toString())
     }
+
+    @Test
+    fun `deleteVedleggFromKlanke removes vedlegg and returns true even when file is missing in file store`() {
+        val klanke = createTestKlanke(status = KlageAnkeStatus.DRAFT)
+        val vedlegg = Vedlegg(tittel = "vedlegg.pdf", ref = "ref", contentType = "application/pdf", sizeInBytes = 1)
+        klanke.vedlegg.add(vedlegg)
+        every { klankeRepository.findById(klanke.id) } returns Optional.of(klanke)
+        every { fileClient.deleteVedleggFile("ref") } returns false
+
+        val result = vedleggService.deleteVedleggFromKlanke(klankeId = klanke.id, vedleggId = vedlegg.id)
+
+        assertThat(result).isTrue()
+        assertThat(klanke.vedlegg).isEmpty()
+        verify(exactly = 1) { fileClient.deleteVedleggFile("ref") }
+    }
+
+    @Test
+    fun `deleteVedleggFromKlanke returns false when vedlegg does not exist on klanke`() {
+        val klanke = createTestKlanke(status = KlageAnkeStatus.DRAFT)
+        every { klankeRepository.findById(klanke.id) } returns Optional.of(klanke)
+
+        val result = vedleggService.deleteVedleggFromKlanke(klankeId = klanke.id, vedleggId = java.util.UUID.randomUUID())
+
+        assertThat(result).isFalse()
+        verify { fileClient wasNot Called }
+    }
 }
