@@ -19,6 +19,7 @@ import no.nav.klage.kodeverk.innsendingsytelse.innsendingsytelseToTema
 import no.nav.klage.util.TokenUtil
 import no.nav.klage.util.getLogger
 import org.springframework.stereotype.Service
+import java.time.LocalDate
 
 @Service
 class ValidationService(
@@ -103,6 +104,10 @@ class ValidationService(
         if (klanke.fritekst.isNullOrBlank() && klanke.vedlegg.isEmpty()) {
             formErrors += InvalidProperty(field = "fritekst", reason = ValidationReason.REASON_OR_ATTACHMENT_MUST_BE_FILLED_OUT)
             formErrors += InvalidProperty(field = "vedlegg", reason = ValidationReason.REASON_OR_ATTACHMENT_MUST_BE_FILLED_OUT)
+        }
+
+        if (klanke.vedtakDate?.isAfter(LocalDate.now()) == true) {
+            formErrors += InvalidProperty(field = "vedtakDate", reason = ValidationReason.DATE_CANNOT_BE_IN_THE_FUTURE)
         }
 
         // klage-file-api errors propagate as 500, so a klanke is never accepted without a confirmed file.

@@ -44,6 +44,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPat
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.reactive.function.client.WebClientResponseException
+import java.time.LocalDate
 import java.util.Optional
 
 class KlankeValidationTest {
@@ -169,6 +170,27 @@ class KlankeValidationTest {
             .andExpect(jsonPath("$.sections[1].section").value("attachments"))
             .andExpect(jsonPath("$.sections[1].properties[0].field").value(missing.id.toString()))
             .andExpect(jsonPath("$.sections[1].properties[0].reason").value("ATTACHMENT_MISSING"))
+    }
+
+    @Test
+    fun `vedtakDate in the future returns form error`() {
+        klanke.vedtakDate = LocalDate.now().plusDays(1)
+
+        mockMvc
+            .perform(post(validationPath))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.sections.length()").value(1))
+            .andExpect(jsonPath("$.sections[0].section").value("form"))
+            .andExpect(jsonPath("$.sections[0].properties.length()").value(1))
+            .andExpect(jsonPath("$.sections[0].properties[0].field").value("vedtakDate"))
+            .andExpect(jsonPath("$.sections[0].properties[0].reason").value("DATE_CANNOT_BE_IN_THE_FUTURE"))
+    }
+
+    @Test
+    fun `vedtakDate today is valid`() {
+        klanke.vedtakDate = LocalDate.now()
+
+        mockMvc.perform(post(validationPath)).andExpect(status().isNoContent)
     }
 
     @Test
