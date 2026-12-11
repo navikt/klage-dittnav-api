@@ -15,6 +15,7 @@ import no.nav.klage.domain.exception.AttachmentTooLargeException
 import no.nav.klage.domain.exception.InvalidProperty
 import no.nav.klage.domain.exception.KlankeNotFoundException
 import no.nav.klage.domain.exception.SectionedValidationErrorWithDetailsException
+import no.nav.klage.domain.exception.ValidationReason
 import no.nav.klage.domain.exception.ValidationSection
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
@@ -42,16 +43,16 @@ class GlobalExceptionHandlerTest {
                 sections =
                     listOf(
                         ValidationSection(
-                            section = "klankedata",
+                            section = "form",
                             properties =
                                 listOf(
-                                    InvalidProperty(field = "fritekst,vedlegg", reason = "Text or attachment required"),
-                                    InvalidProperty(field = "caseIsAtKa", reason = "Required"),
+                                    InvalidProperty(field = "fritekst", reason = ValidationReason.REASON_OR_ATTACHMENT_MUST_BE_FILLED_OUT),
+                                    InvalidProperty(field = "caseIsAtKa", reason = ValidationReason.MUST_BE_FILLED_OUT),
                                 ),
                         ),
                         ValidationSection(
-                            section = "other",
-                            properties = listOf(InvalidProperty(field = "field", reason = "Invalid")),
+                            section = "attachments",
+                            properties = listOf(InvalidProperty(field = "vedlegg-id", reason = ValidationReason.ATTACHMENT_MISSING)),
                         ),
                     ),
             )
@@ -64,15 +65,15 @@ class GlobalExceptionHandlerTest {
             .andExpect(jsonPath("$.title").value(exception.title))
             .andExpect(jsonPath("$.detail").value(exception.title))
             .andExpect(jsonPath("$.sections.length()").value(2))
-            .andExpect(jsonPath("$.sections[0].section").value("klankedata"))
+            .andExpect(jsonPath("$.sections[0].section").value("form"))
             .andExpect(jsonPath("$.sections[0].properties.length()").value(2))
-            .andExpect(jsonPath("$.sections[0].properties[0].field").value("fritekst,vedlegg"))
-            .andExpect(jsonPath("$.sections[0].properties[0].reason").value("Text or attachment required"))
+            .andExpect(jsonPath("$.sections[0].properties[0].field").value("fritekst"))
+            .andExpect(jsonPath("$.sections[0].properties[0].reason").value("REASON_OR_ATTACHMENT_MUST_BE_FILLED_OUT"))
             .andExpect(jsonPath("$.sections[0].properties[1].field").value("caseIsAtKa"))
-            .andExpect(jsonPath("$.sections[0].properties[1].reason").value("Required"))
-            .andExpect(jsonPath("$.sections[1].section").value("other"))
-            .andExpect(jsonPath("$.sections[1].properties[0].field").value("field"))
-            .andExpect(jsonPath("$.sections[1].properties[0].reason").value("Invalid"))
+            .andExpect(jsonPath("$.sections[0].properties[1].reason").value("MUST_BE_FILLED_OUT"))
+            .andExpect(jsonPath("$.sections[1].section").value("attachments"))
+            .andExpect(jsonPath("$.sections[1].properties[0].field").value("vedlegg-id"))
+            .andExpect(jsonPath("$.sections[1].properties[0].reason").value("ATTACHMENT_MISSING"))
     }
 
     @Test

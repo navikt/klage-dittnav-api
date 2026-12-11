@@ -8,6 +8,7 @@ import no.nav.klage.domain.exception.KlankeIsDeletedException
 import no.nav.klage.domain.exception.KlankeIsFinalizedException
 import no.nav.klage.domain.exception.KlankeNotFoundException
 import no.nav.klage.domain.exception.SectionedValidationErrorWithDetailsException
+import no.nav.klage.domain.exception.ValidationReason
 import no.nav.klage.domain.exception.ValidationSection
 import no.nav.klage.domain.jpa.Klanke
 import no.nav.klage.domain.jpa.isAccessibleToUser
@@ -18,6 +19,7 @@ import no.nav.klage.kodeverk.innsendingsytelse.innsendingsytelseToTema
 import no.nav.klage.util.TokenUtil
 import no.nav.klage.util.getLogger
 import org.springframework.stereotype.Service
+import java.time.LocalDate
 
 @Service
 class ValidationService(
@@ -28,6 +30,9 @@ class ValidationService(
     companion object {
         @Suppress("JAVA_CLASS_ON_COMPANION")
         private val logger = getLogger(javaClass.enclosingClass)
+
+        const val SECTION_FORM = "form"
+        const val SECTION_ATTACHMENTS = "attachments"
     }
 
     fun validateKlankeAccess(klanke: Klanke) {
@@ -90,53 +95,46 @@ class ValidationService(
     }
 
     fun validateKlanke(klanke: Klanke) {
-        val validationErrors = mutableListOf<InvalidProperty>()
-
-        if (klanke.fritekst == null && klanke.vedlegg.isEmpty()) {
-            validationErrors +=
-                InvalidProperty(
-                    field = "fritekst,vedlegg",
-                    reason = "Fritekst og/eller vedlegg må angis.",
-                )
-        }
+        val formErrors = mutableListOf<InvalidProperty>()
 
         if (klanke.type == Type.KLAGE_ETTERSENDELSE && klanke.caseIsAtKA == null) {
-            validationErrors += createMustBeFilledValidationError("caseIsAtKa")
+            formErrors += InvalidProperty(field = "caseIsAtKa", reason = ValidationReason.MUST_BE_FILLED_OUT)
+        }
+
+        if (klanke.fritekst.isNullOrBlank() && klanke.vedlegg.isEmpty()) {
+            formErrors += InvalidProperty(field = "fritekst", reason = ValidationReason.REASON_OR_ATTACHMENT_MUST_BE_FILLED_OUT)
+            formErrors += InvalidProperty(field = "vedlegg", reason = ValidationReason.REASON_OR_ATTACHMENT_MUST_BE_FILLED_OUT)
+        }
+
+        if (klanke.vedtakDate?.isAfter(LocalDate.now()) == true) {
+            formErrors += InvalidProperty(field = "vedtakDate", reason = ValidationReason.DATE_CANNOT_BE_IN_THE_FUTURE)
         }
 
         // klage-file-api errors propagate as 500, so a klanke is never accepted without a confirmed file.
-        klanke.vedlegg
-            .filterNot { fileClient.attachmentExists(it.ref) }
-            .forEach { vedlegg ->
-                logger.error(
-                    "File missing in file store for vedlegg {} in klanke {} (ref {}).",
-                    vedlegg.id,
-                    klanke.id,
-                    vedlegg.ref,
-                )
-                validationErrors +=
-                    InvalidProperty(
-                        field = "vedlegg",
-                        reason = "Vedlegget «${vedlegg.tittel}» mangler. Last det opp på nytt.",
+        val attachmentErrors =
+            klanke.vedlegg
+                .filterNot { fileClient.attachmentExists(it.ref) }
+                .map { vedlegg ->
+                    logger.error(
+                        "File missing in file store for vedlegg {} in klanke {} (ref {}).",
+                        vedlegg.id,
+                        klanke.id,
+                        vedlegg.ref,
                     )
-            }
+                    // Field is the vedlegg id so the frontend can show the error on the right attachment.
+                    InvalidProperty(field = vedlegg.id.toString(), reason = ValidationReason.ATTACHMENT_MISSING)
+                }
 
-        val sectionList = mutableListOf<ValidationSection>()
-
-        if (validationErrors.isNotEmpty()) {
-            sectionList.add(
-                ValidationSection(
-                    section = "klankedata",
-                    properties = validationErrors,
-                ),
+        val sectionList =
+            listOfNotNull(
+                formErrors.takeIf { it.isNotEmpty() }?.let { ValidationSection(section = SECTION_FORM, properties = it) },
+                attachmentErrors.takeIf { it.isNotEmpty() }?.let { ValidationSection(section = SECTION_ATTACHMENTS, properties = it) },
             )
-        }
 
         if (sectionList.isNotEmpty()) {
-            // Reasons can contain user input such as filenames, so only section and field names are logged.
             logger.warn(
                 "Validation error: {}",
-                sectionList.map { section -> "${section.section}: ${section.properties.map { it.field }}" },
+                sectionList.map { section -> "${section.section}: ${section.properties.map { "${it.field}=${it.reason}" }}" },
             )
             throw SectionedValidationErrorWithDetailsException(
                 title = "Validation error",
@@ -144,10 +142,4 @@ class ValidationService(
             )
         }
     }
-
-    private fun createMustBeFilledValidationError(variableName: String): InvalidProperty =
-        InvalidProperty(
-            field = variableName,
-            reason = "Må fylles ut.",
-        )
 }
