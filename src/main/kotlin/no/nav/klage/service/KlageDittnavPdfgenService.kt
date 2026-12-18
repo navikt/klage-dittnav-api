@@ -16,6 +16,8 @@ import no.nav.klage.domain.toPDFInput
 import no.nav.klage.kodeverk.innsendingsytelse.Innsendingsytelse
 import no.nav.klage.kodeverk.innsendingsytelse.innsendingsytelseToAnkeEnhet
 import no.nav.klage.kodeverk.innsendingsytelse.innsendingsytelseToTema
+import no.nav.klage.util.getLogger
+import no.nav.klage.util.getTeamLogger
 import no.nav.klage.util.isValidFnrOrDnr
 import org.apache.pdfbox.io.IOUtils
 import org.apache.pdfbox.io.RandomAccessReadBuffer
@@ -29,6 +31,12 @@ class KlageDittnavPdfgenService(
     private val foerstesidegeneratorClient: FoerstesidegeneratorClient,
     private val klageLookupClient: KlageLookupClient,
 ) {
+    companion object {
+        @Suppress("JAVA_CLASS_ON_COMPANION")
+        private val logger = getLogger(javaClass.enclosingClass)
+        private val teamLogger = getTeamLogger()
+    }
+
     fun createKlankePdfWithFoersteside(input: OpenKlankeInput): ByteArray {
         validateIdent(input.foedselsnummer)
         if (input.fullmektigFoedselsnummer != null) {
@@ -155,10 +163,14 @@ class KlageDittnavPdfgenService(
         innsendingsytelse: Innsendingsytelse,
         ettersendelseTilKa: Boolean?,
     ): String? {
-        val personInfo = klageLookupClient.getPersonAsSystemUser(fnr = foedselsnummer)
-
-        if (personInfo.strengtFortrolig || personInfo.strengtFortroligUtland) {
-            return null
+        try {
+            val personInfo = klageLookupClient.getPersonAsSystemUser(fnr = foedselsnummer)
+            if (personInfo.strengtFortrolig || personInfo.strengtFortroligUtland) {
+                return null
+            }
+        } catch (e: Exception) {
+            logger.error("Error when retrieving person info.")
+            teamLogger.error("Error when retrieving person info:", e)
         }
 
         return if (shouldBeSentToKA(klageAnkeType = type, ettersendelseToKA = ettersendelseTilKa == true)) {
