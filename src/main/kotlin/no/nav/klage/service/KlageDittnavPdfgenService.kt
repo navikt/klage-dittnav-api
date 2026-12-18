@@ -168,8 +168,9 @@ class KlageDittnavPdfgenService(
             if (personInfo.strengtFortrolig || personInfo.strengtFortroligUtland) {
                 return null
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             logger.error("Error when retrieving person info.")
+            teamLogger.error("Error when retrieving person info:", e)
         }
 
         return if (shouldBeSentToKA(klageAnkeType = type, ettersendelseToKA = ettersendelseTilKa == true)) {
