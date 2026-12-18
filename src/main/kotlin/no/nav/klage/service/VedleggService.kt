@@ -82,7 +82,10 @@ class VedleggService(
 
         if (vedlegg != null) {
             existingKlanke.vedlegg.remove(vedlegg)
-            return fileClient.deleteVedleggFile(vedlegg.ref)
+            if (!fileClient.deleteVedleggFile(vedlegg.ref)) {
+                logger.warn("File for vedlegg $vedleggId was not found in file store. Removed vedlegg from klanke $klankeId anyway.")
+            }
+            return true
         } else {
             logger.error("No vedlegg found with this id: $vedleggId")
             return false

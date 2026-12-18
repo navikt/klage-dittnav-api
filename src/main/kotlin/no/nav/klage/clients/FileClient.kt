@@ -9,6 +9,7 @@ import org.springframework.http.client.MultipartBodyBuilder
 import org.springframework.stereotype.Component
 import org.springframework.web.reactive.function.BodyInserters
 import org.springframework.web.reactive.function.client.WebClient
+import org.springframework.web.reactive.function.client.WebClientResponseException
 import org.springframework.web.reactive.function.client.bodyToMono
 import reactor.core.publisher.Mono
 
@@ -80,7 +81,8 @@ class FileClient(
                 .header(HttpHeaders.AUTHORIZATION, "Bearer ${tokenUtil.getAppAccessTokenWithKlageFileApiScope()}")
                 .retrieve()
                 .bodyToMono<Boolean>()
-                .block()!!
+                .onErrorResume(WebClientResponseException.NotFound::class.java) { Mono.just(false) }
+                .block() ?: throw RuntimeException("Could not delete attachment. Response was null.")
 
         if (deletedInFileStore) {
             logger.debug("Attachment successfully deleted in file store.")
