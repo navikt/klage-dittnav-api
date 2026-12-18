@@ -22,7 +22,7 @@ val otelVersion = "1.67.0"
 plugins {
     val kotlinVersion = "2.4.21"
     id("org.jetbrains.kotlin.jvm") version kotlinVersion
-    id("org.springframework.boot") version "4.1.2"
+    id("org.springframework.boot") version "4.2.1"
     id("org.jetbrains.kotlin.plugin.spring") version kotlinVersion
     kotlin("plugin.jpa") version kotlinVersion
     id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
@@ -67,7 +67,6 @@ dependencies {
     implementation("no.nav.klage:klage-kodeverk:$kodeverkVersion")
 
     implementation("ch.qos.logback:logback-classic")
-    implementation("org.codehaus.janino:janino")
     implementation("net.logstash.logback:logstash-logback-encoder:$logstashVersion")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation("org.apache.pdfbox:pdfbox:$pdfboxVersion")
