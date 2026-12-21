@@ -8,24 +8,24 @@ val h2Version = "2.5.252"
 val klageAuthVersion = "0.4.0"
 val logstashVersion = "9.0"
 val pdfboxVersion = "3.0.8"
-val tikaVersion = "4.1.0"
+val tikaVersion = "4.3.0"
 val resilience4jVersion = "2.3.0"
-val shedlockVersion = "7.10.1"
-val springDocVersion = "3.1.1"
+val shedlockVersion = "7.12.0"
+val springDocVersion = "3.3.0"
 val kodeverkVersion = "3.4.2"
 val simpleSlackPosterVersion = "1.0.0"
 val testContainersVersion = "2.0.5"
-val mockkVersion = "1.14.11"
+val mockkVersion = "1.14.13"
 val springMockkVersion = "5.0.1"
-val otelVersion = "1.67.0"
+val otelVersion = "1.69.1"
 
 plugins {
-    val kotlinVersion = "2.4.21"
+    val kotlinVersion = "2.5.0"
     id("org.jetbrains.kotlin.jvm") version kotlinVersion
     id("org.springframework.boot") version "4.2.1"
     id("org.jetbrains.kotlin.plugin.spring") version kotlinVersion
     kotlin("plugin.jpa") version kotlinVersion
-    id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
+    id("org.jlleitschuh.gradle.ktlint") version "15.0.1"
     id("dev.detekt") version "2.0.0-alpha.8"
     idea
 }
@@ -42,7 +42,7 @@ dependencies {
         implementation("org.xerial.snappy:snappy-java:1.1.10.12") {
             because("CVE-2026-93451, CVE-2026-108106")
         }
-        implementation("at.yawk.lz4:lz4-java:1.11.4") {
+        implementation("at.yawk.lz4:lz4-java:1.16.0") {
             because("CVE-2026-106451")
         }
     }
