@@ -39,7 +39,13 @@ class KafkaInternalEventServiceTest : PostgresIntegrationTestBase() {
         TestTransaction.flagForCommit()
         TestTransaction.end()
 
-        verify(exactly = 1) { aivenKafkaTemplate.send(any<String>(), any<String>()) }
+        verify(exactly = 1) {
+            aivenKafkaTemplate.send(
+                any<String>(),
+                """{"klageAnkeId":"00000000-0000-0000-0000-000000000000","name":"journalpostId",""" +
+                    """"id":"00000000-0000-0000-0000-000000000000","data":"123"}""",
+            )
+        }
     }
 
     @Test

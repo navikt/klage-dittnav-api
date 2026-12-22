@@ -1,13 +1,12 @@
 package no.nav.klage.kafka
 
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import no.nav.klage.domain.klage.AggregatedKlageAnke
 import no.nav.klage.util.getLogger
 import no.nav.klage.util.getTeamLogger
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.kafka.core.KafkaTemplate
 import org.springframework.stereotype.Service
+import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.util.concurrent.TimeUnit
 
 @Service
@@ -22,6 +21,7 @@ class AivenKafkaProducer(
         private val logger = getLogger(javaClass.enclosingClass)
         private val teamLogger = getTeamLogger()
         private const val SEND_TIMEOUT_SECONDS = 30L
+        private val mapper = jacksonObjectMapper()
     }
 
     /**
@@ -44,7 +44,7 @@ class AivenKafkaProducer(
         }
     }
 
-    fun AggregatedKlageAnke.toJson(): String = jacksonObjectMapper().registerModule(JavaTimeModule()).writeValueAsString(this)
+    fun AggregatedKlageAnke.toJson(): String = mapper.writeValueAsString(this)
 }
 
 class KafkaSendException(

@@ -11,7 +11,7 @@ val pdfboxVersion = "3.0.8"
 val tikaVersion = "4.1.0"
 val resilience4jVersion = "2.3.0"
 val shedlockVersion = "7.10.1"
-val springDocVersion = "3.1.1"
+val springDocVersion = "3.3.0"
 val kodeverkVersion = "3.4.2"
 val simpleSlackPosterVersion = "1.0.0"
 val testContainersVersion = "2.0.5"
@@ -77,7 +77,6 @@ dependencies {
 
     implementation("ch.qos.logback:logback-classic")
     implementation("net.logstash.logback:logstash-logback-encoder:$logstashVersion")
-    implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation("org.apache.pdfbox:pdfbox:$pdfboxVersion")
     implementation("org.apache.tika:tika-core:$tikaVersion")
 

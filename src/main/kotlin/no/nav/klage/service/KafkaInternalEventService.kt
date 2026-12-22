@@ -1,6 +1,5 @@
 package no.nav.klage.service
 
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import no.nav.klage.domain.Event
 import no.nav.klage.util.getLogger
 import org.springframework.beans.factory.annotation.Value
@@ -8,6 +7,7 @@ import org.springframework.kafka.core.KafkaTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.event.TransactionPhase
 import org.springframework.transaction.event.TransactionalEventListener
+import tools.jackson.module.kotlin.jacksonObjectMapper
 
 @Service
 class KafkaInternalEventService(

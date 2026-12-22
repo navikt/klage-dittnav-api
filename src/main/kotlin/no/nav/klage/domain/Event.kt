@@ -1,7 +1,7 @@
 package no.nav.klage.domain
 
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import org.springframework.http.codec.ServerSentEvent
+import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.util.UUID
 
 const val JOURNALPOST_ID_EVENT_NAME = "journalpostId"
