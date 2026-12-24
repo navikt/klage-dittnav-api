@@ -4,7 +4,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import org.jlleitschuh.gradle.ktlint.reporter.ReporterType
 
 val ktlintVersion = "1.8.0"
-val h2Version = "2.5.252"
+val h2Version = "2.6.260"
 val klageAuthVersion = "0.4.0"
 val logstashVersion = "9.0"
 val pdfboxVersion = "3.0.8"
