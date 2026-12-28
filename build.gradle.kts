@@ -5,15 +5,15 @@ import org.jlleitschuh.gradle.ktlint.reporter.ReporterType
 
 val ktlintVersion = "1.8.0"
 val h2Version = "2.6.260"
-val klageAuthVersion = "0.4.0"
+val klageAuthVersion = "1.0.5"
 val logstashVersion = "9.0"
 val pdfboxVersion = "3.0.8"
 val tikaVersion = "4.3.0"
 val resilience4jVersion = "2.3.0"
 val shedlockVersion = "7.13.0"
 val springDocVersion = "3.3.1"
-val kodeverkVersion = "3.4.2"
-val simpleSlackPosterVersion = "1.0.0"
+val kodeverkVersion = "4.0.7"
+val simpleSlackPosterVersion = "2.0.2"
 val testContainersVersion = "2.0.5"
 val mockkVersion = "1.14.13"
 val springMockkVersion = "5.0.1"
@@ -42,7 +42,7 @@ dependencies {
         implementation("org.xerial.snappy:snappy-java:1.1.10.13") {
             because("CVE-2026-93451, CVE-2026-108106")
         }
-        implementation("at.yawk.lz4:lz4-java:1.16.0") {
+        implementation("at.yawk.lz4:lz4-java:1.17.0") {
             because("CVE-2026-106451")
         }
     }
