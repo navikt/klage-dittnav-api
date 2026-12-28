@@ -4,14 +4,14 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import org.jlleitschuh.gradle.ktlint.reporter.ReporterType
 
 val ktlintVersion = "1.8.0"
-val h2Version = "2.5.252"
+val h2Version = "2.6.260"
 val klageAuthVersion = "0.4.0"
 val logstashVersion = "9.0"
 val pdfboxVersion = "3.0.8"
 val tikaVersion = "4.3.0"
 val resilience4jVersion = "2.3.0"
-val shedlockVersion = "7.12.0"
-val springDocVersion = "3.3.0"
+val shedlockVersion = "7.13.0"
+val springDocVersion = "3.3.1"
 val kodeverkVersion = "3.4.2"
 val simpleSlackPosterVersion = "1.0.0"
 val testContainersVersion = "2.0.5"
@@ -39,7 +39,7 @@ repositories {
 
 dependencies {
     constraints {
-        implementation("org.xerial.snappy:snappy-java:1.1.10.12") {
+        implementation("org.xerial.snappy:snappy-java:1.1.10.13") {
             because("CVE-2026-93451, CVE-2026-108106")
         }
         implementation("at.yawk.lz4:lz4-java:1.16.0") {
